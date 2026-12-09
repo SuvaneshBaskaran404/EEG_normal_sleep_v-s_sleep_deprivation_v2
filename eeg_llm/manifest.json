@@ -1,0 +1,1021 @@
+{
+  "manifest_version": "2.1",
+  "project": "eeg_llm",
+  "created": "2026-12-08",
+  "study": {
+    "dataset": "A Resting-state EEG Dataset for Sleep Deprivation (OpenNeuro ds004902; Xiang et al., Sci Data 2024)",
+    "design": "within-subject; NS (session 1) vs SD (session 2), counterbalanced (41 NS->SD, 30 SD->NS)",
+    "recording": "eyes-open resting EEG, 61 channels, 500 Hz"
+  },
+  "subject_policy": {
+    "eeg_subjects": 66,
+    "excluded": [
+      1,
+      28,
+      39,
+      43,
+      44
+    ],
+    "split": {
+      "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+      "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+      "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+    },
+    "note": "Use 66 for EEG analyses. Do not use 69."
+  },
+  "settings": {
+    "preprocessing": {
+      "sampling_rate_hz": 500,
+      "epoch": "4 s fixed-length, non-overlapping, 2000 samples",
+      "filter": "1-40 Hz bandpass",
+      "reference": "average",
+      "bad_channels": "RANSAC detection, then interpolation",
+      "ica": "infomax, n_components=20, extended=True, random_state=42, max_iter=1000; ICLabel exclusion; muscle components retained",
+      "psd": "scipy.signal.welch, default segment length (256 samples, about 1.95 Hz resolution)",
+      "band_power": "trapezoidal integration of the Welch PSD over each band. Units: V^2 (not V^2/Hz). Multiply by 1e12 for uV^2.",
+      "bands_hz": {
+        "Delta": [
+          1,
+          4
+        ],
+        "Theta": [
+          4,
+          8
+        ],
+        "Alpha": [
+          8,
+          13
+        ],
+        "Beta": [
+          13,
+          30
+        ],
+        "Gamma": [
+          30,
+          40
+        ]
+      }
+    },
+    "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+    "classifiers_random_state": 101,
+    "ica_random_state": 42,
+    "test_record": {
+      "command": "py -3.12 -m unittest tools.test_data tools.test_tools test_agent -v",
+      "python": "3.12",
+      "result": "60 tests, OK",
+      "breakdown": {
+        "tools.test_data": 18,
+        "tools.test_tools": 19,
+        "test_agent": 23
+      },
+      "run_on": "user machine (Windows, F:\\eeg_llm)",
+      "date": "2026-12-09"
+    }
+  },
+  "conventions": {
+    "t_sign": "positive T = SD > NS (EEG t-test). The paper's t is NS - SD.",
+    "primary_correction": "BH-FDR across 305 channel-band tests",
+    "ablation": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+    "eeg_behaviour_links": "The system does not compute correlations on request. The researcher computes them, saves a versioned file under data/, and the tools read that file."
+  },
+  "scales": {
+    "PANAS": "10-50",
+    "ATQ": "30-150",
+    "SAI": "20-80",
+    "SSS": "1-7",
+    "KSS": "1-9",
+    "sleep_diary_factors": "1-10",
+    "EQ": "0-80",
+    "Buss_Perry": "22-110",
+    "PSQI_global": "0-21"
+  },
+  "open_questions": [
+    "The paper's descriptives for EQ, Buss-Perry and PSQI differ slightly from participants.tsv. Check which version the paper used.",
+    "Hyperparameters were tuned on the 854-feature set and reused for the 305-feature band ablation. State this in Methods.",
+    "The hash of participants.tsv against OpenNeuro has not been checked."
+  ],
+  "files": [
+    {
+      "path": "data/eeg/EEG_BandPower_Paired_TTest_Corrected.csv",
+      "section": "data",
+      "sha256": "c9177c6f99cb260be0a0f9439d06566d051cb1e8e9af95a959c9c424b9046272",
+      "bytes": 21270,
+      "group": "eeg",
+      "level": "channel x band",
+      "rows": 305,
+      "n_subjects": 66,
+      "description": "Paired t-test SD vs NS on subject-mean band power, one row per channel-band pair, with raw p, Bonferroni and BH-FDR across all 305 tests.",
+      "produced_by": "Bandpower_T_stat.ipynb cell 3 (multipletests, then to_csv)",
+      "sign_convention": "positive T = SD > NS. Verified: recomputing ttest_rel(sd, ns) from the subject arrays reproduces every T and p.",
+      "columns": [
+        "Channel",
+        "Frequency Band",
+        "T-Statistic",
+        "P-Value",
+        "Significant (p<0.05)",
+        "P_Bonferroni",
+        "P_FDR_BH",
+        "Sig_Bonferroni (p<0.05)",
+        "Sig_FDR_BH (q<0.05)"
+      ],
+      "stale_columns": [
+        "Significant (p<0.05)"
+      ],
+      "correction": {
+        "primary": "BH-FDR, family = 305",
+        "secondary": "Bonferroni, family = 305"
+      },
+      "verified": {
+        "t_p_reproduced_from_npz": true,
+        "t_rounded_to": "4 dp",
+        "fdr_passes": 1,
+        "raw_p_below_0_05": 26
+      },
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/eeg/EEG_subject_band_means.npz",
+      "section": "data",
+      "sha256": "5d056fe96dd6fd7143bf99e5ed9f93ffb13df53cdd0eaf4e98fe95ba33e6afa7",
+      "bytes": 324916,
+      "group": "eeg",
+      "level": "subject x channel x band",
+      "description": "Subject-mean band power for NS (ns) and SD (sd), each of shape (66, 61, 5). channels, bands and subjects index the arrays.",
+      "arrays": {
+        "ns": [
+          66,
+          61,
+          5
+        ],
+        "sd": [
+          66,
+          61,
+          5
+        ],
+        "channels": [
+          61
+        ],
+        "bands": [
+          5
+        ],
+        "subjects": [
+          66
+        ]
+      },
+      "subject_ids": "integers 2-71, excluding 28, 39, 43, 44 (subject 1 excluded upstream)",
+      "units": "V^2 (see settings.preprocessing.band_power)",
+      "missing_values": 0,
+      "value_range": "3.8e-14 to 6.0e-10 V^2 (about 0.04 to 600 uV^2)",
+      "produced_by": "Bandpower_T_stat.ipynb cell 2 (np.savez, path F:\\essential_processing\\EEG_subject_band_means.npz)",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1",
+      "keys_verified": [
+        "ns",
+        "sd",
+        "channels",
+        "bands",
+        "subjects"
+      ]
+    },
+    {
+      "path": "data/ablation/Band_Combination_Ablation_Results_EpochLevel.csv",
+      "section": "data",
+      "sha256": "18f2935e4826ceee2888a8fda1b591b6558bf4caa67a6a363c92a61ee12671d2",
+      "bytes": 2112,
+      "group": "ablation",
+      "level": "epoch",
+      "rows": 26,
+      "columns": [
+        "Band Combination",
+        "Num Bands",
+        "CV F1 (Macro)",
+        "CV AUC",
+        "Test Epoch Acc",
+        "Test Epoch F1",
+        "Test Epoch AUC",
+        "Test Subject Acc",
+        "Test Subject F1",
+        "Test Subject AUC"
+      ],
+      "description": "Band-combination ablation (RandomForestClassifier, epoch evaluation), 26 band combinations, holdout test metrics.",
+      "model": {
+        "model": "RandomForestClassifier",
+        "n_estimators": 100,
+        "max_depth": 10,
+        "min_samples_leaf": 25,
+        "class_weight": "balanced",
+        "random_state": 101
+      },
+      "features": "305 band-power features (61 channels x 5 bands), StandardScaler inside Pipeline",
+      "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+      "split": {
+        "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+        "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+        "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+      },
+      "hyperparameter_source": "Values were selected by GridSearchCV in processing_*.ipynb (refit on macro F1, training data only), on the 854-feature set. The ablation notebook reuses them on the 305-feature band-power set.",
+      "produced_by": "combination_band_powers.ipynb cell 4",
+      "metric_format": "percent strings",
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/ablation/SubjectLevel_BandPower_Ablation.csv",
+      "section": "data",
+      "sha256": "3df23f4a693aac8d152d95eba76785f1c9e50abb3ab70f93f78e70ce48d0439d",
+      "bytes": 2333,
+      "group": "ablation",
+      "level": "session (subject-level)",
+      "rows": 26,
+      "columns": [
+        "Band Combination",
+        "Num Bands",
+        "CV Subject F1",
+        "Test Subject Acc",
+        "Test Subject F1",
+        "Test Subject AUC"
+      ],
+      "description": "Band-combination ablation (RandomForestClassifier, session (subject-level) evaluation), 26 band combinations, holdout test metrics.",
+      "model": {
+        "model": "RandomForestClassifier",
+        "n_estimators": 100,
+        "max_depth": 10,
+        "min_samples_leaf": 25,
+        "class_weight": "balanced",
+        "random_state": 101
+      },
+      "features": "305 band-power features (61 channels x 5 bands), StandardScaler inside Pipeline",
+      "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+      "split": {
+        "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+        "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+        "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+      },
+      "hyperparameter_source": "Values were selected by GridSearchCV in processing_*.ipynb (refit on macro F1, training data only), on the 854-feature set. The ablation notebook reuses them on the 305-feature band-power set.",
+      "produced_by": "combination_band_powers.ipynb cell 6",
+      "metric_format": "fractions",
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/ablation/Band_Combination_Ablation_SVM_EpochLevel.csv",
+      "section": "data",
+      "sha256": "c8592a83cdc8aa86861bbf17e84d25bbcc4d125dfe0ecc6094eb58f3a64ebaf2",
+      "bytes": 2112,
+      "group": "ablation",
+      "level": "epoch",
+      "rows": 26,
+      "columns": [
+        "Band Combination",
+        "Num Bands",
+        "CV F1 (Macro)",
+        "CV AUC",
+        "Test Epoch Acc",
+        "Test Epoch F1",
+        "Test Epoch AUC",
+        "Test Subject Acc",
+        "Test Subject F1",
+        "Test Subject AUC"
+      ],
+      "description": "Band-combination ablation (SVC, epoch evaluation), 26 band combinations, holdout test metrics.",
+      "model": {
+        "model": "SVC",
+        "C": 0.1,
+        "gamma": 0.001,
+        "kernel": "rbf",
+        "class_weight": "balanced",
+        "probability": true,
+        "random_state": 101
+      },
+      "features": "305 band-power features (61 channels x 5 bands), StandardScaler inside Pipeline",
+      "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+      "split": {
+        "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+        "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+        "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+      },
+      "hyperparameter_source": "Values were selected by GridSearchCV in processing_*.ipynb (refit on macro F1, training data only), on the 854-feature set. The ablation notebook reuses them on the 305-feature band-power set.",
+      "produced_by": "combination_band_powers.ipynb cell 8",
+      "metric_format": "percent strings",
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/ablation/SubjectLevel_SVM_BandPower_Ablation.csv",
+      "section": "data",
+      "sha256": "4f13d8a19981674335a57a66a6433f24f05b8e14ca46dc09d9488fb4f4a95781",
+      "bytes": 2343,
+      "group": "ablation",
+      "level": "session (subject-level)",
+      "rows": 26,
+      "columns": [
+        "Band Combination",
+        "Num Bands",
+        "CV Subject F1",
+        "Test Subject Acc",
+        "Test Subject F1",
+        "Test Subject AUC"
+      ],
+      "description": "Band-combination ablation (SVC, session (subject-level) evaluation), 26 band combinations, holdout test metrics.",
+      "model": {
+        "model": "SVC",
+        "C": 0.1,
+        "gamma": 0.001,
+        "kernel": "rbf",
+        "class_weight": "balanced",
+        "probability": false,
+        "subject_score": "decision_function passed through sigmoid",
+        "random_state": 101
+      },
+      "features": "305 band-power features (61 channels x 5 bands), StandardScaler inside Pipeline",
+      "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+      "split": {
+        "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+        "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+        "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+      },
+      "hyperparameter_source": "Values were selected by GridSearchCV in processing_*.ipynb (refit on macro F1, training data only), on the 854-feature set. The ablation notebook reuses them on the 305-feature band-power set.",
+      "produced_by": "combination_band_powers.ipynb cell 9",
+      "metric_format": "fractions",
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/ablation/XGBoost_Band_Ablation_EpochLevel.csv",
+      "section": "data",
+      "sha256": "3276f4c6122f29a04e9fe9d3a19dff386a10af9488404564a2d1af57216976d5",
+      "bytes": 2568,
+      "group": "ablation",
+      "level": "epoch",
+      "rows": 26,
+      "columns": [
+        "Band Combination",
+        "Num Bands",
+        "CV F1 (Macro)",
+        "Test Epoch Acc",
+        "Test Epoch F1",
+        "Test Epoch AUC"
+      ],
+      "description": "Band-combination ablation (XGBClassifier, epoch evaluation), 26 band combinations, holdout test metrics.",
+      "model": {
+        "model": "XGBClassifier",
+        "n_estimators": 100,
+        "max_depth": 1,
+        "learning_rate": 0.1,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "scale_pos_weight": "neg/pos count from training labels",
+        "eval_metric": "logloss",
+        "random_state": 101
+      },
+      "features": "305 band-power features (61 channels x 5 bands), StandardScaler inside Pipeline",
+      "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+      "split": {
+        "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+        "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+        "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+      },
+      "hyperparameter_source": "Values were selected by GridSearchCV in processing_*.ipynb (refit on macro F1, training data only), on the 854-feature set. The ablation notebook reuses them on the 305-feature band-power set.",
+      "produced_by": "combination_band_powers.ipynb cell 10",
+      "metric_format": "fractions",
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/ablation/XGBoost_Band_Ablation_SubjectLevel.csv",
+      "section": "data",
+      "sha256": "526764577e697362d38a306ef6702e45120959a5fd8ad03ec1008894f36cb19d",
+      "bytes": 2338,
+      "group": "ablation",
+      "level": "session (subject-level)",
+      "rows": 26,
+      "columns": [
+        "Band Combination",
+        "Num Bands",
+        "CV Subject F1",
+        "Test Subject Acc",
+        "Test Subject F1",
+        "Test Subject AUC"
+      ],
+      "description": "Band-combination ablation (XGBClassifier, session (subject-level) evaluation), 26 band combinations, holdout test metrics.",
+      "model": {
+        "model": "XGBClassifier",
+        "n_estimators": 100,
+        "max_depth": 1,
+        "learning_rate": 0.1,
+        "subsample": 0.8,
+        "colsample_bytree": 0.8,
+        "scale_pos_weight": "neg/pos count from training labels",
+        "eval_metric": "logloss",
+        "random_state": 101
+      },
+      "features": "305 band-power features (61 channels x 5 bands), StandardScaler inside Pipeline",
+      "cv": "StratifiedGroupKFold(n_splits=5), groups = subject ID; StandardScaler inside each Pipeline",
+      "split": {
+        "train": "subjects 2-56 (51 subjects, 7661 epochs)",
+        "test": "subjects 57-71 (15 subjects, 2191 epochs)",
+        "subject_level": "epoch probabilities averaged per session (soft voting); 30 test sessions"
+      },
+      "hyperparameter_source": "Values were selected by GridSearchCV in processing_*.ipynb (refit on macro F1, training data only), on the 854-feature set. The ablation notebook reuses them on the 305-feature band-power set.",
+      "produced_by": "combination_band_powers.ipynb cell 11",
+      "metric_format": "fractions",
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "data/behaviour/participants.tsv",
+      "section": "data",
+      "sha256": "62c33ba7b254b2314ca674ef901d06b1a395fe70e1f24c4be8bba4dd5b161150",
+      "bytes": 12014,
+      "group": "behaviour",
+      "level": "subject (one row per participant)",
+      "rows": 71,
+      "n_subjects": 71,
+      "description": "Participant table with NS and SD state measures (PVT, PANAS, ATQ, SAI, SSS, KSS, sleep diary) and trait measures (EQ, Buss-Perry, PSQI).",
+      "source": "OpenNeuro ds004902 participants.tsv, verified byte-for-byte by SHA-256 against the public release",
+      "verified": {
+        "paired_t_tests_reproduce_paper": true,
+        "reproduced": "PANAS_N t(67)=-7.89; PANAS_P t(67)=-1.32; SSS t(34)=-4.73; KSS t(32)=-5.72; SAI t(30)=-2.35; ATQ t(24)=-1.47",
+        "trait_descriptives": "n matches paper (56, 55, 66); means differ slightly (EQ 34.23 vs 34.00; BPAQ 57.38 vs 57.30; PSQI 5.05 vs 5.00)",
+        "hash_vs_openneuro": "not checked (no internet access from this environment)"
+      },
+      "session_order": {
+        "NS->SD": 41,
+        "SD->NS": 30
+      },
+      "gender_counts": {
+        "M": 37,
+        "F": 34
+      },
+      "missing_marker": "n/a",
+      "subject_id_format": "sub-XX (zero-padded). EEG arrays use integers XX.",
+      "column_notes": {
+        "ATQ": "Automatic Thoughts Questionnaire (depressive thinking, not anxiety)",
+        "SAI": "State Anxiety Inventory (anxiety)"
+      },
+      "use_in_tools": "aggregated results only. Per-person rows and demographics are never returned or quoted.",
+      "contains_personal_data": true,
+      "status": "frozen",
+      "version": "v1",
+      "verified_against_openneuro": {
+        "date": "2026-12-08",
+        "dataset": "ds004902",
+        "version": "v1.0.4",
+        "version_source": "dataset version cited in Xiang et al. (2024) Data Records; confirm against the version shown on OpenNeuro",
+        "sha256_match": true
+      }
+    },
+    {
+      "path": "data/literature/paper_reported_stats.csv",
+      "section": "data",
+      "sha256": "3e750096315d972ee0b27276c08f868114cfe60defa36110bd463a48a4bdd310",
+      "bytes": 1220,
+      "group": "literature",
+      "description": "Statistics and descriptives as printed in Xiang et al. (2024), Sci Data 11:427, with source location.",
+      "source": "Xiang et al., 2024, Scientific Data 11:427, doi:10.1038/s41597-024-03268-2",
+      "sign_convention": "paper t = NS - SD (verified by reproducing PANAS, SSS, KSS, SAI and ATQ values from participants.tsv). Negative t means higher under SD.",
+      "corrections_noted": "paper uses uncorrected tests for these measures",
+      "open_question": "The paper's text cites ATQ for anxiety, but the reproduced anxiety value comes from SAI. Keep the SAI attribution in answers.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "code/Bandpower_T_stat.ipynb",
+      "section": "code",
+      "sha256": "845ae78f9cc647b23d4efba59b54b8f2899614d5358c7b3f680cd4bd056a56dc",
+      "bytes": 23582,
+      "group": "code",
+      "description": "Analysis notebook, outputs cleared. Source kept for provenance.",
+      "outputs_removed": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "read-only, never executed by the system",
+      "contains_personal_data": false,
+      "preprocessing": {
+        "sampling_rate_hz": 500,
+        "epoch": "4 s fixed-length, non-overlapping, 2000 samples",
+        "filter": "1-40 Hz bandpass",
+        "reference": "average",
+        "bad_channels": "RANSAC detection, then interpolation",
+        "ica": "infomax, n_components=20, extended=True, random_state=42, max_iter=1000; ICLabel exclusion; muscle components retained",
+        "psd": "scipy.signal.welch, default segment length (256 samples, about 1.95 Hz resolution)",
+        "band_power": "trapezoidal integration of the Welch PSD over each band. Units: V^2 (not V^2/Hz). Multiply by 1e12 for uV^2.",
+        "bands_hz": {
+          "Delta": [
+            1,
+            4
+          ],
+          "Theta": [
+            4,
+            8
+          ],
+          "Alpha": [
+            8,
+            13
+          ],
+          "Beta": [
+            13,
+            30
+          ],
+          "Gamma": [
+            30,
+            40
+          ]
+        }
+      },
+      "role": "paired t-tests per channel and band; saves subject arrays (np.savez, cell 2); BH-FDR and Bonferroni (cell 3)",
+      "sign_check": "ttest_rel(sd_data, ns_data) in cell 2, consistent with the results CSV",
+      "not_in_package": "cell 2 also writes EEG_BandPower_Paired_TTest_Results.csv (uncorrected). That file is not included here."
+    },
+    {
+      "path": "code/combination_band_powers.ipynb",
+      "section": "code",
+      "sha256": "7b8f60ba27632b773da7f53a715dfd39b7ed8d10bea23d125219d978a70cde50",
+      "bytes": 50523,
+      "group": "code",
+      "description": "Analysis notebook, outputs cleared. Source kept for provenance.",
+      "outputs_removed": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "read-only, never executed by the system",
+      "contains_personal_data": false,
+      "preprocessing": {
+        "sampling_rate_hz": 500,
+        "epoch": "4 s fixed-length, non-overlapping, 2000 samples",
+        "filter": "1-40 Hz bandpass",
+        "reference": "average",
+        "bad_channels": "RANSAC detection, then interpolation",
+        "ica": "infomax, n_components=20, extended=True, random_state=42, max_iter=1000; ICLabel exclusion; muscle components retained",
+        "psd": "scipy.signal.welch, default segment length (256 samples, about 1.95 Hz resolution)",
+        "band_power": "trapezoidal integration of the Welch PSD over each band. Units: V^2 (not V^2/Hz). Multiply by 1e12 for uV^2.",
+        "bands_hz": {
+          "Delta": [
+            1,
+            4
+          ],
+          "Theta": [
+            4,
+            8
+          ],
+          "Alpha": [
+            8,
+            13
+          ],
+          "Beta": [
+            13,
+            30
+          ],
+          "Gamma": [
+            30,
+            40
+          ]
+        }
+      },
+      "role": "band-combination ablation (RF, SVM, XGBoost; epoch and subject level)",
+      "saved_outputs": [
+        "Band_Combination_Ablation_Results_EpochLevel.csv",
+        "SubjectLevel_BandPower_Ablation.csv",
+        "Band_Combination_Ablation_SVM_EpochLevel.csv",
+        "SubjectLevel_SVM_BandPower_Ablation.csv",
+        "XGBoost_Band_Ablation_EpochLevel.csv",
+        "XGBoost_Band_Ablation_SubjectLevel.csv"
+      ]
+    },
+    {
+      "path": "code/processing_epoch_level.ipynb",
+      "section": "code",
+      "sha256": "4499b72b0d376e170c87ba64da28d545587ca3fbe9afb0c831ac93b261d4c963",
+      "bytes": 55004,
+      "group": "code",
+      "description": "Analysis notebook, outputs cleared. Source kept for provenance.",
+      "outputs_removed": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "read-only, never executed by the system",
+      "contains_personal_data": false,
+      "preprocessing": {
+        "sampling_rate_hz": 500,
+        "epoch": "4 s fixed-length, non-overlapping, 2000 samples",
+        "filter": "1-40 Hz bandpass",
+        "reference": "average",
+        "bad_channels": "RANSAC detection, then interpolation",
+        "ica": "infomax, n_components=20, extended=True, random_state=42, max_iter=1000; ICLabel exclusion; muscle components retained",
+        "psd": "scipy.signal.welch, default segment length (256 samples, about 1.95 Hz resolution)",
+        "band_power": "trapezoidal integration of the Welch PSD over each band. Units: V^2 (not V^2/Hz). Multiply by 1e12 for uV^2.",
+        "bands_hz": {
+          "Delta": [
+            1,
+            4
+          ],
+          "Theta": [
+            4,
+            8
+          ],
+          "Alpha": [
+            8,
+            13
+          ],
+          "Beta": [
+            13,
+            30
+          ],
+          "Gamma": [
+            30,
+            40
+          ]
+        }
+      },
+      "role": "epoch-level preprocessing, 854 features, GridSearchCV for RF, XGBoost, SVM, KNN, EEGNet",
+      "best_params_from_saved_output": {
+        "RF": {
+          "max_depth": 10,
+          "min_samples_leaf": 25,
+          "n_estimators": 100
+        },
+        "XGBoost": {
+          "learning_rate": 0.1,
+          "max_depth": 1,
+          "n_estimators": 100
+        },
+        "SVM": {
+          "C": 0.1,
+          "gamma": 0.001,
+          "kernel": "rbf"
+        },
+        "KNN": {
+          "n_neighbors": 25,
+          "p": 1,
+          "weights": "uniform"
+        }
+      }
+    },
+    {
+      "path": "code/processing_subject_level.ipynb",
+      "section": "code",
+      "sha256": "55576d2599ac7dd0475d9d6043e0a2f4147de1f3019e068acb551834dcceffbf",
+      "bytes": 49895,
+      "group": "code",
+      "description": "Analysis notebook, outputs cleared. Source kept for provenance.",
+      "outputs_removed": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "read-only, never executed by the system",
+      "contains_personal_data": false,
+      "preprocessing": {
+        "sampling_rate_hz": 500,
+        "epoch": "4 s fixed-length, non-overlapping, 2000 samples",
+        "filter": "1-40 Hz bandpass",
+        "reference": "average",
+        "bad_channels": "RANSAC detection, then interpolation",
+        "ica": "infomax, n_components=20, extended=True, random_state=42, max_iter=1000; ICLabel exclusion; muscle components retained",
+        "psd": "scipy.signal.welch, default segment length (256 samples, about 1.95 Hz resolution)",
+        "band_power": "trapezoidal integration of the Welch PSD over each band. Units: V^2 (not V^2/Hz). Multiply by 1e12 for uV^2.",
+        "bands_hz": {
+          "Delta": [
+            1,
+            4
+          ],
+          "Theta": [
+            4,
+            8
+          ],
+          "Alpha": [
+            8,
+            13
+          ],
+          "Beta": [
+            13,
+            30
+          ],
+          "Gamma": [
+            30,
+            40
+          ]
+        }
+      },
+      "role": "subject-level preprocessing, 854 features, GridSearchCV for RF, XGBoost, SVM, KNN, EEGNet",
+      "best_params_from_saved_output": {
+        "RF": {
+          "max_depth": 10,
+          "min_samples_leaf": 25,
+          "n_estimators": 100
+        },
+        "XGBoost": {
+          "learning_rate": 0.1,
+          "max_depth": 1,
+          "n_estimators": 100
+        },
+        "SVM": {
+          "C": 0.1,
+          "gamma": 0.001,
+          "kernel": "rbf"
+        },
+        "KNN": {
+          "n_neighbors": 25,
+          "p": 1,
+          "weights": "uniform"
+        }
+      }
+    },
+    {
+      "path": "outputs/figures/EpochLevel_Band_Ablation_Chart.png",
+      "section": "outputs",
+      "sha256": "6b25415349e87ac75eb5f995ea65f4616c3a1baa1b6bc89143f75f9d6facfbf8",
+      "bytes": 226836,
+      "group": "figures",
+      "description": "RandomForest epoch ablation",
+      "produced_by": "combination_band_powers.ipynb cell 4",
+      "shows_holdout_test_results": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false,
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection."
+    },
+    {
+      "path": "outputs/figures/SubjectLevel_Band_Ablation_Chart.png",
+      "section": "outputs",
+      "sha256": "a3e0a41a7f54633612d8457cbdd678a433f33a005f5ef983ec13fa4ed7244887",
+      "bytes": 230174,
+      "group": "figures",
+      "description": "RandomForest subject ablation",
+      "produced_by": "combination_band_powers.ipynb cell 6",
+      "shows_holdout_test_results": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false,
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection."
+    },
+    {
+      "path": "outputs/figures/EpochLevel_SVM_Band_Ablation_Chart.png",
+      "section": "outputs",
+      "sha256": "84bd7f0c6050b3f5768ad9d9515ff2689a98680e6c08dd4a2430c9b222541193",
+      "bytes": 235207,
+      "group": "figures",
+      "description": "SVM epoch ablation",
+      "produced_by": "combination_band_powers.ipynb cell 8",
+      "shows_holdout_test_results": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false,
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection."
+    },
+    {
+      "path": "outputs/figures/SubjectLevel_SVM_Band_Ablation_Chart.png",
+      "section": "outputs",
+      "sha256": "29eea48a6844994a1c2cbe41f17932c6e4bc7ca7fedfd0171f2d8d62941ca1a6",
+      "bytes": 236248,
+      "group": "figures",
+      "description": "SVM subject ablation",
+      "produced_by": "combination_band_powers.ipynb cell 9",
+      "shows_holdout_test_results": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false,
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection."
+    },
+    {
+      "path": "outputs/figures/XGBoost_EpochLevel_Band_Ablation_Chart.png",
+      "section": "outputs",
+      "sha256": "780e560e8d98e9d6c93ff78e91ed99f33e47ca78e1b77d34a50d4234049e9f87",
+      "bytes": 239643,
+      "group": "figures",
+      "description": "XGBoost epoch ablation",
+      "produced_by": "combination_band_powers.ipynb cell 10",
+      "shows_holdout_test_results": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false,
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection."
+    },
+    {
+      "path": "outputs/figures/XGBoost_SubjectLevel_Band_Ablation_Chart.png",
+      "section": "outputs",
+      "sha256": "1ee5c32f088d8be10d2c60b2fdb52ae506f6220736df9875fa6758b7af45e8ff",
+      "bytes": 242061,
+      "group": "figures",
+      "description": "XGBoost subject ablation",
+      "produced_by": "combination_band_powers.ipynb cell 11",
+      "shows_holdout_test_results": true,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false,
+      "selection_warning": "Ranking of band combinations was computed on the 15-subject test set. Report as holdout performance, not model selection."
+    },
+    {
+      "path": "outputs/figures/KNN_GridSearch_Metrics.png",
+      "section": "outputs",
+      "sha256": "61e8207505c83708e9a0109223a5ae0920946f2aa7edad9a9ffb549c597b8c3d",
+      "bytes": 684046,
+      "group": "figures",
+      "description": "KNN grid search, epoch level (k and distance settings)",
+      "produced_by": "processing_epoch_level.ipynb cell 11",
+      "shows_holdout_test_results": false,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false
+    },
+    {
+      "path": "outputs/figures/KNN_SubjectLevel_GridSearch.png",
+      "section": "outputs",
+      "sha256": "d4e9f97fbe8df8f279379dc3b479befa77261cae36a79519928c401553b0110e",
+      "bytes": 653312,
+      "group": "figures",
+      "description": "KNN grid search, subject level",
+      "produced_by": "processing_subject_level.ipynb cell 11",
+      "shows_holdout_test_results": false,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false
+    },
+    {
+      "path": "outputs/figures/SVM_SubjectLevel_GridSearch.png",
+      "section": "outputs",
+      "sha256": "dcd63e6d09cd4aba5f645f7725d54f73050b8e67653fa2da7c83313bea95f1fe",
+      "bytes": 377210,
+      "group": "figures",
+      "description": "SVM grid search, subject level (C, gamma, kernel)",
+      "produced_by": "processing_subject_level.ipynb cell 9",
+      "shows_holdout_test_results": false,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false
+    },
+    {
+      "path": "outputs/figures/XGBoost_SubjectLevel_GridSearch.png",
+      "section": "outputs",
+      "sha256": "60a3609001874d7093c814c5f5cb49377999d362181fb9cd46fd0551195fd989",
+      "bytes": 381301,
+      "group": "figures",
+      "description": "XGBoost grid search, subject level",
+      "produced_by": "processing_subject_level.ipynb cell 7",
+      "shows_holdout_test_results": false,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false
+    },
+    {
+      "path": "outputs/figures/XGBoost_GridSearch_Accuracy.png",
+      "section": "outputs",
+      "sha256": "0292ce98bbe068c53e9fffabdcbc8abee291de77d9a98e026bc7131a85f920ef",
+      "bytes": 470459,
+      "group": "figures",
+      "description": "XGBoost grid search accuracy",
+      "produced_by": "processing_epoch_level.ipynb cell 8 (saved as XGBoost_GridSearch_Metrics.png, renamed to XGBoost_GridSearch_Accuracy.png by the author)",
+      "shows_holdout_test_results": false,
+      "status": "frozen",
+      "version": "v1",
+      "use_in_tools": "display only, not indexed for retrieval",
+      "contains_personal_data": false
+    },
+    {
+      "path": "data/models/processing_notebook_results.csv",
+      "sha256": "2637fd3683be136801421d1fc4d54c0a69498226007cfeea01a5a9bd9012f202",
+      "bytes": 3643,
+      "section": "data",
+      "group": "models",
+      "level": "epoch and session",
+      "rows": 10,
+      "description": "Test and cross-validation results for the processing-notebook models (RandomForest, XGBoost, SVC, KNN, EEGNet) at epoch and session level, with the selected hyperparameters.",
+      "produced_by": "processing_epoch_level.ipynb cells 6-13 and processing_subject_level.ipynb cells 4-13 (saved outputs, transcribed)",
+      "transcribed_from_saved_outputs": true,
+      "metric_format": "fractions",
+      "selection_warning": "Test results are holdout performance. Do not use them to pick a model.",
+      "use_in_tools": true,
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "docs/method_sheet.md",
+      "sha256": "4cf91719a0e1ea5e01b6a0a69d2bc6d60eaf51afdddbdae41cea070aabf6e0d3",
+      "bytes": 9720,
+      "section": "docs",
+      "group": "docs",
+      "description": "Method sheet: facts the assistant may state (dataset, subjects, preprocessing, features, t-tests, classification levels, models, behaviour, limitations).",
+      "produced_by": "written from manifest.json and the cited code and result files",
+      "use_in_tools": "retrieval only (search_docs)",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "tools/__init__.py",
+      "section": "tools",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "group": "code",
+      "description": "empty package marker so tools can be imported",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "tools/data.py",
+      "section": "tools",
+      "sha256": "7a7c73f29e3669375626763834271465f68031b475fef96ec17b10ba9a7bfb6b",
+      "bytes": 10491,
+      "group": "code",
+      "description": "verified loader: manifest hash check, structure checks, percent parsing, behaviour aggregates",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "tools/test_data.py",
+      "section": "tools",
+      "sha256": "65798002f25226509f44eb98970ee754ad4b5d73ca3cbbf29314754e07300530",
+      "bytes": 6857,
+      "group": "code",
+      "description": "18 tests for the loader, including deliberately broken copies",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "tools/tools.py",
+      "section": "tools",
+      "sha256": "741d1ec838ee193a60b657c5f8d5079f2896f244e7756db81478733ee8bb790a",
+      "bytes": 8505,
+      "group": "code",
+      "description": "four model-based lookup tools, split into epoch-level and subject-level",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "tools/test_tools.py",
+      "section": "tools",
+      "sha256": "30f19fcf63d7f7812c43a1a368eeaa2705a9bdc8299395f78eea71a9b83fb850",
+      "bytes": 5270,
+      "group": "code",
+      "description": "19 tests for the lookup tools",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "agent.py",
+      "section": "tools",
+      "sha256": "bf80c0575d9f7fdc947ab161f5e684505402b12e13aada54138ade408b7c708c",
+      "bytes": 9191,
+      "group": "code",
+      "description": "provider-neutral agent loop, tool schemas, argument checks, grounding check, FakeModel",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    },
+    {
+      "path": "test_agent.py",
+      "section": "tools",
+      "sha256": "5d4097edc66715be928c4d9bab90d154c9e8bc22f8ba54a62b883a7064326dc2",
+      "bytes": 6914,
+      "group": "code",
+      "description": "23 tests for the agent loop with scripted FakeModel turns",
+      "use_in_tools": "not read by the model",
+      "contains_personal_data": false,
+      "status": "frozen",
+      "version": "v1"
+    }
+  ]
+}

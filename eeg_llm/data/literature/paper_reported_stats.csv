@@ -1,0 +1,13 @@
+section,measure,statistic,value,p,df,n,source_location,note
+PVT,standard deviation of RT (NS vs SD),t,-7.31,<0.001,29,30,Technical Validation (PVT),
+PVT,number of lapses RT>500 ms (NS vs SD),t,-4.72,<0.001,29,30,Technical Validation (PVT),
+PVT,median RT (NS vs SD),t,0.04,0.97,29,30,Technical Validation (PVT),
+PANAS,negative affect (NS vs SD),t,-7.89,<0.001,67,68,State Scales,reproduced from participants.tsv
+PANAS,positive affect (NS vs SD),t,-1.32,0.19,67,68,State Scales,reproduced from participants.tsv
+ATQ,depressive mood (NS vs SD),t,-1.47,0.15,24,25,State Scales,reproduced from participants.tsv
+SAI,state anxiety (NS vs SD),t,-2.35,<0.05,30,31,State Scales,paper text cites ATQ for anxiety; the value reproduces from SAI
+SSS,sleepiness (NS vs SD),t,-4.73,<0.001,34,35,State Scales,reproduced from participants.tsv
+KSS,sleepiness (NS vs SD),t,-5.72,<0.001,32,33,State Scales,reproduced from participants.tsv
+TRAIT,EQ total,mean (SD),34.00 (8.54),,,56,Table 2,participants.tsv gives 34.23 (8.43)
+TRAIT,Buss-Perry Aggression Questionnaire total,mean (SD),57.30 (10.90),,,55,Table 2,participants.tsv gives 57.38 (10.99)
+TRAIT,PSQI global score,mean (SD),5.00 (2.46),,,66,Table 2,participants.tsv gives 5.05 (2.45)
